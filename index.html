@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>DD</title>
+<!-- viewport-fit=cover: içerik çentik/ada ve ev çubuğu altına kadar uzanır -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DD">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root { --bg: #000000; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* Safe area boşluğu YOK: env(safe-area-inset-*) bilerek kullanılmadı */
+  html, body {
+    width: 100%;
+    height: var(--full-h, 100%);
+    min-height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  .stage {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: var(--full-h, 100%);
+    overflow: hidden;
+    background: var(--bg);
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+
+<script>
+(function () {
+  // Tam ekran yüksekliği (çentik / ev çubuğu dahil)
+  function setFullHeight() {
+    var portrait = window.innerHeight >= window.innerWidth;
+    var screenH = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+    var h = Math.max(window.innerHeight, document.documentElement.clientHeight, screenH);
+    document.documentElement.style.setProperty('--full-h', h + 'px');
+  }
+  // iOS: çift dokunma yakınlaştırması, büyüteç ve çimdik yakınlaştırmayı engelle
+  ['gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'selectstart', 'contextmenu'].forEach(function (n) {
+    document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  var lastTouchEnd = 0;
+  document.addEventListener('touchend', function (e) {
+    var now = Date.now();
+    if (now - lastTouchEnd < 350) e.preventDefault();
+    lastTouchEnd = now;
+  }, { passive: false });
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+  window.addEventListener('scroll', function () { window.scrollTo(0, 0); });
+
+  setFullHeight();
+  window.addEventListener('resize', setFullHeight);
+  window.addEventListener('orientationchange', function () { setTimeout(setFullHeight, 250); });
+
+  // Service worker (HTTPS gerekir)
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+})();
+</script>
+<script src="jole.js"></script>
+<script src="tepe.js"></script>
+<script src="menu.js"></script>
+</body>
+</html>
