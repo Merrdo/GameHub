@@ -220,7 +220,7 @@ function update(dt) {
     j = grid[r][c]; if (!j) continue;
     var tx = cx(c), ty = cy(r), ox = j.x, oy = j.y;
     if (snapAll) { j.x = tx; j.y = ty; } else { j.x += (tx - j.x) * k; j.y += (ty - j.y) * k; }
-    j.vx = (j.x - ox) / Math.max(dt, 0.001); j.vy = (j.y - oy) / Math.max(dt, 0.001);
+    if (dt > 0) { j.vx = (j.x - ox) / dt; j.vy = (j.y - oy) / dt; }
     j.scV += (-300 * (j.sc - 1) - 17 * j.scV) * dt; j.sc += j.scV * dt;
   }
   snapAll = false;
@@ -247,16 +247,58 @@ function endGame() {
   if (score > best) { best = score; newBest = score > 0; lsSet('dd.jbest', String(best)); }
 }
 
+/* ---------- duraklatma: ses ve lobi düğmeleri yalnızca burada ---------- */
+var pauseB = { x: 0, y: 0 }, resumeB = { x: 0, y: 0, w: 0, h: 58 }, pSnd = { x: 0, y: 0 }, pHome = { x: 0, y: 0 };
+var resumeT = 0, pauseA = 0;
+function near(px, py, b) { var dx = px - b.x, dy = py - b.y; return dx * dx + dy * dy < 34 * 34; }
+function pauseGame() { if (state !== 'play') { resumeT = 0; return; } state = 'pause'; resumeT = 0; pauseA = 0; shake = 0; active = false; }
+function resumeGame() { if (state === 'pause' && !resumeT) resumeT = 1.2; }
+function pauseTap(px, py) {
+  if (resumeT) return;
+  if (Math.abs(px - resumeB.x) < resumeB.w / 2 && Math.abs(py - resumeB.y) < resumeB.h / 2) { resumeGame(); return; }
+  if (near(px, py, pSnd)) { snd.on = !snd.on; lsSet('dd.snd', snd.on ? '1' : '0'); if (snd.on) { sndInit(); sfx.merge(3); } return; }
+  if (near(px, py, pHome)) DD.home();
+}
+function drawPauseButton(x, y) {
+  pauseB.x = x; pauseB.y = y;
+  ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(x, y, 18, 0, 6.2832); ctx.fillStyle = CREAM; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = INK; ctx.fillRect(x - 6, y - 7, 4, 14); ctx.fillRect(x + 2, y - 7, 4, 14); ctx.globalAlpha = 1;
+}
+function drawPause(score) {
+  if (resumeT) {   // geri sayım: parmağını hazırla
+    ctx.globalAlpha = 0.25; ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    stickerText(String(Math.ceil(resumeT / 0.4)), W / 2, H * 0.4, Math.min(W, H) * 0.2, 'center');
+    return;
+  }
+  var land = W > H, gap = land ? 1 : 1.35, cy = H * 0.5;
+  ctx.globalAlpha = 0.74 * pauseA; ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = pauseA;
+  stickerText('duraklatıldı', W / 2, cy - 84 * gap, 30, 'center');
+  stickerText(String(score), W / 2, cy - 46 * gap, 22, 'center', GOLD);
+  var bw = Math.min(240, W * 0.66);
+  resumeB.x = W / 2; resumeB.y = cy + 6; resumeB.w = bw;
+  ctx.beginPath(); var x0 = W / 2 - bw / 2, y0 = resumeB.y - 29, r = 29;
+  ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + bw, y0, x0 + bw, y0 + 58, r); ctx.arcTo(x0 + bw, y0 + 58, x0, y0 + 58, r); ctx.arcTo(x0, y0 + 58, x0, y0, r); ctx.arcTo(x0, y0, x0 + bw, y0, r); ctx.closePath();
+  ctx.fillStyle = GOLD; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = INK; ctx.font = '800 25px ui-rounded, "SF Pro Rounded", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('devam', W / 2, resumeB.y + 1); ctx.textBaseline = 'alphabetic';
+  pSnd.x = W / 2 - 52; pHome.x = W / 2 + 52; pSnd.y = pHome.y = cy + 90;
+  drawSpeaker(pSnd.x, pSnd.y, snd.on); drawHome(pHome.x, pHome.y);
+  stickerText(snd.on ? 'ses açık' : 'ses kapalı', pSnd.x, pSnd.y + 46, 14, 'center');
+  stickerText('lobi', pHome.x, pHome.y + 46, 14, 'center');
+  ctx.globalAlpha = 1;
+}
+
 /* ---------- giriş ---------- */
 var sx = 0, sy = 0, fired = false, active = false;
 function dirFrom(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
 cv.addEventListener('pointerdown', function (e) {
   e.preventDefault();
   var r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  var dx = px - btn.x, dy = py - btn.y;
-  if (dx * dx + dy * dy < 34 * 34) { snd.on = !snd.on; lsSet('dd.snd', snd.on ? '1' : '0'); if (snd.on) { sndInit(); sfx.merge(3); } return; }
-  var hx = px - homeB.x, hy = py - homeB.y;
-  if (hx * hx + hy * hy < 34 * 34) { DD.home(); return; }
+  if (state === 'pause') { pauseTap(px, py); return; }
+  if (state === 'play') { if (near(px, py, pauseB)) { pauseGame(); return; } }
+  else {
+    if (near(px, py, btn)) { snd.on = !snd.on; lsSet('dd.snd', snd.on ? '1' : '0'); if (snd.on) { sndInit(); sfx.merge(3); } return; }
+    if (near(px, py, homeB)) { DD.home(); return; }
+  }
   try { cv.setPointerCapture(e.pointerId); } catch (er) {}
   sndInit();
   if (state === 'ready') { resetGame(); state = 'play'; }
@@ -271,7 +313,11 @@ cv.addEventListener('pointermove', function (e) {
 function up() { active = false; }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+function autoPause() { if (document.hidden) pauseGame(); }
+window.addEventListener('blur', pauseGame);
+document.addEventListener('visibilitychange', autoPause);
 function onKey(e) {
+  if (e.key === 'Escape' || e.key === 'p') { if (state === 'pause') resumeGame(); else pauseGame(); return; }
   var m = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
   if (!m) return;
   if (state === 'ready') { resetGame(); state = 'play'; }
@@ -363,6 +409,11 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   var dt = (now - last) / 1000; last = now;
   if (!(dt > 0)) return; if (dt > 0.05) dt = 0.05;
+  if (state === 'pause') {
+    pauseA = Math.min(1, pauseA + dt * 6);
+    if (resumeT) { resumeT -= dt; if (resumeT <= 0) { resumeT = 0; state = 'play'; } }
+    if (state === 'pause') dt = 0;
+  }
   tNow += dt; if (state === 'over') overT += dt;
   update(dt);
 
@@ -391,7 +442,7 @@ function frame(now) {
   // HUD
   var land = W > H, mx = land ? 56 : 24, my = land ? 22 : 62, m = Math.min(W, H);
   btn.x = W - mx - 22; btn.y = my + 24;
-  if (state === 'play') {
+  if (state === 'play' || state === 'pause') {
     stickerText(String(Math.round(shown)), mx, my + 44, 46, 'left');
     if (chain > 1) stickerText('zincir ×' + chain, mx, my + 74, 20, 'left', GOLD);
     else if (slowT > 0) stickerText('sakin zaman', mx, my + 74, 18, 'left', GOLD);
@@ -401,7 +452,9 @@ function frame(now) {
     }
   }
   homeB.x = btn.x - 54; homeB.y = btn.y;
-  drawSpeaker(btn.x, btn.y, snd.on); drawHome(homeB.x, homeB.y);
+  if (state === 'play') drawPauseButton(btn.x, btn.y);
+  else if (state !== 'pause') { drawSpeaker(btn.x, btn.y, snd.on); drawHome(homeB.x, homeB.y); }
+  else drawPause(Math.round(shown));
 
   if (state === 'ready') {
     var bo = Math.sin(tNow * 2.2) * 4;
@@ -428,6 +481,7 @@ raf = requestAnimationFrame(frame);
 return function stop() {
   alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect();
   window.removeEventListener('resize', layout); window.removeEventListener('keydown', onKey);
+  window.removeEventListener('blur', pauseGame); document.removeEventListener('visibilitychange', autoPause);
   if (cv.parentNode) cv.parentNode.removeChild(cv);
   if (snd.ctx) { try { snd.ctx.close(); } catch (e) {} }
 };

@@ -18,6 +18,7 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function hex(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
 function mix(a, b, t) { a = hex(a); b = hex(b); return 'rgb(' + ((a[0] + (b[0] - a[0]) * t) | 0) + ',' + ((a[1] + (b[1] - a[1]) * t) | 0) + ',' + ((a[2] + (b[2] - a[2]) * t) | 0) + ')'; }
 function easeOutBack(t) { var c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }
+function easeSoft(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 function easeIO(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
 
 DD.menu = { start: function () {
@@ -26,7 +27,7 @@ DD.menu = { start: function () {
   cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none';
   stage.appendChild(cv);
   var ctx = cv.getContext('2d', { alpha: false });
-  var W = 1, H = 1, DPR = 1, cw = 240, ch = 360, sp = 260, cyc = 300;
+  var W = 1, H = 1, DPR = 1, cw = 240, ch = 360, sp = 260, cyc = 300, hs = 60, dotGap = 34, btnGap = 30, btnH = 58;
 
   function layout() {
     var r = stage.getBoundingClientRect();
@@ -36,7 +37,11 @@ DD.menu = { start: function () {
     var land = W > H;
     cw = Math.min(W * 0.72, H * (land ? 0.5 : 0.46), 380);
     ch = Math.min(H * (land ? 0.66 : 0.6), cw * 1.5);
-    sp = cw * 1.1; cyc = H * (land ? 0.5 : 0.47);
+    hs = Math.min(Math.min(W, H) * 0.17, H * 0.1);
+    dotGap = land ? 18 : 34; btnGap = land ? 14 : 28; btnH = land ? 44 : 58;
+    var top = hs + (land ? 26 : 56), under = dotGap + btnGap + btnH + (land ? 12 : 22);
+    ch = Math.min(ch, H - top - under); cw = Math.min(cw, ch / 1.22);
+    sp = cw * 1.1; cyc = clamp(H * 0.47, top + ch / 2, H - under - ch / 2);
   }
   layout();
   var ro = window.ResizeObserver ? new ResizeObserver(layout) : null; if (ro) ro.observe(stage);
@@ -133,8 +138,9 @@ DD.menu = { start: function () {
   function drawCard(i, d) {
     var g = GAMES[i], ad = Math.abs(d); if (ad > 2.2) return;
     var sc = 1 - 0.14 * Math.min(1, ad), x = W / 2 + d * sp, y = cyc + Math.min(1, ad) * 16;
+    var intro = 1 - Math.pow(1 - clamp((t - Math.min(2, ad) * 0.07) / 0.6, 0, 1), 3); y += (1 - intro) * 46; sc *= 0.94 + 0.06 * intro;
     if (!g.id && ad < 0.5 && shakeT > 0) x += Math.sin(shakeT * 40) * 9 * shakeT;
-    if (launching && launching.i === i) sc *= 1 + launching.t * 0.08;
+    if (launching && launching.i === i) sc *= 1 + easeSoft(clamp(launching.t * 2.5, 0, 1)) * 0.03;
     ctx.save(); ctx.translate(x, y); ctx.rotate(d * 0.07); ctx.scale(sc, sc);
     rrect(-cw / 2 + 9, -ch / 2 + 11, cw, ch, 30); ctx.fillStyle = INK; ctx.fill();
     rrect(-cw / 2, -ch / 2, cw, ch, 30); ctx.fillStyle = g.card; ctx.fill(); ctx.lineWidth = 4.5; ctx.strokeStyle = INK; ctx.stroke();
@@ -177,30 +183,35 @@ DD.menu = { start: function () {
       var sh = shapes[i], sx = ((sh.x * (W + 120) - pos * 60 * sh.p * 3 + t * 6 * sh.p) % (W + 120) + W + 120) % (W + 120) - 60;
       var sy = sh.y * H + Math.sin(t * 0.6 + sh.r) * 8;
       ctx.save(); ctx.translate(sx, sy); ctx.rotate(sh.r + t * 0.1 * sh.p);
-      ctx.fillStyle = mix(GAMES[a].bg, GAMES[b].deep, ft > 0.5 ? 0.0 : 0.0); ctx.fillStyle = mix(mixHex(GAMES[a].bg, GAMES[a].card, 0.18), mixHex(GAMES[b].bg, GAMES[b].card, 0.18), ft);
-      if (sh.k === 0) { ctx.beginPath(); ctx.arc(0, 0, sh.s * 0.5, 0, 6.2832); ctx.fill(); }
-      else if (sh.k === 1) { rrect(-sh.s * 0.45, -sh.s * 0.45, sh.s * 0.9, sh.s * 0.9, sh.s * 0.2); ctx.fill(); }
-      else { ctx.beginPath(); ctx.moveTo(0, -sh.s * 0.55); ctx.lineTo(sh.s * 0.5, sh.s * 0.4); ctx.lineTo(-sh.s * 0.5, sh.s * 0.4); ctx.closePath(); ctx.fill(); }
+      ctx.fillStyle = ctx.strokeStyle = mix(mixHex(GAMES[a].bg, GAMES[a].card, 0.24), mixHex(GAMES[b].bg, GAMES[b].card, 0.24), ft);
+      var q = sh.s * 0.5;
+      if (sh.k === 0) {          // yaprak
+        ctx.beginPath(); ctx.moveTo(-q, 0); ctx.quadraticCurveTo(0, -q * 0.9, q, 0); ctx.quadraticCurveTo(0, q * 0.9, -q, 0); ctx.fill();
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-q * 1.35, 0); ctx.lineTo(-q * 0.6, 0); ctx.stroke();
+      } else if (sh.k === 1) {   // minik jöle
+        ctx.beginPath(); ctx.moveTo(-q * 0.8, q * 0.55); ctx.bezierCurveTo(-q * 0.9, -q * 0.9, q * 0.9, -q * 0.9, q * 0.8, q * 0.55); ctx.quadraticCurveTo(0, q * 0.85, -q * 0.8, q * 0.55); ctx.fill();
+      } else {                   // elmas
+        ctx.beginPath(); ctx.moveTo(0, -q); ctx.lineTo(q * 0.66, 0); ctx.lineTo(0, q); ctx.lineTo(-q * 0.66, 0); ctx.closePath(); ctx.fill();
+      }
       ctx.restore();
     }
 
     // başlık
-    var hs = Math.min(W, H) * 0.17;
-    sticker('DD', W / 2, Math.max(hs + 44, cyc - ch / 2 - H * 0.045), hs, 'center');
+    sticker('DD', W / 2, cyc - ch / 2 - (W > H ? 14 : 24), hs, 'center');
 
     // kartlar (uzaktan yakına)
     var order = [0, 1, 2].sort(function (p, q) { return Math.abs(q - pos) - Math.abs(p - pos); });
     for (i = 0; i < order.length; i++) drawCard(order[i], order[i] - pos);
 
     // noktalar
-    var dy = cyc + ch / 2 + 34;
+    var dy = cyc + ch / 2 + dotGap;
     for (i = 0; i < N; i++) {
       var act = clamp(1 - Math.abs(i - pos), 0, 1), dw = 9 + act * 20, dx = W / 2 + (i - (N - 1) / 2) * 30;
       rrect(dx - dw / 2, dy - 5, dw, 10, 5); ctx.fillStyle = act > 0.5 ? INK : mix('#FFFFFF', '#241629', 0.35); ctx.fill();
     }
 
     // oyna düğmesi
-    var g = GAMES[near], bw = Math.min(cw * 0.78, 260), bh2 = 58, bxx = W / 2 - bw / 2, byy = Math.min(H - bh2 - 22, dy + 30);
+    var g = GAMES[near], bw = Math.min(cw * 0.78, 260), bh2 = btnH, bxx = W / 2 - bw / 2, byy = dy + btnGap;
     btnRect.x = bxx; btnRect.y = byy; btnRect.w = bw; btnRect.h = bh2;
     var pulse = g.id ? 1 + Math.sin(t * 3.2) * 0.015 : 1;
     ctx.save(); ctx.translate(W / 2, byy + bh2 / 2); ctx.scale(pulse, pulse);
@@ -210,12 +221,27 @@ DD.menu = { start: function () {
     ctx.fillText(g.id ? 'oyna' : 'yakında', 0, 1); ctx.textBaseline = 'alphabetic';
     ctx.restore();
 
-    // açılış geçişi: kart rengi daire olarak büyür
+    // açılış geçişi: kartın penceresi yumuşakça tüm ekrana açılır
     if (launching) {
-      launching.t += dt / 0.34; var e = easeIO(clamp(launching.t, 0, 1)), R = Math.hypot(W, H);
-      ctx.fillStyle = GAMES[launching.i].bg; ctx.beginPath(); ctx.arc(W / 2, cyc, R * e, 0, 6.2832); ctx.fill();
-      if (launching.t >= 1) { var id = GAMES[launching.i].id; launching = null; DD.launch(id); }
+      launching.t = Math.min(1, launching.t + dt / 0.62); drawLaunch(launching.i, launching.t);
+      if (launching.t >= 1 && !launching.done) { launching.done = true; DD.launch(GAMES[launching.i].id, GAMES[launching.i].bg); }
     }
+  }
+  function drawLaunch(i, lt) {
+    var g = GAMES[i], e = easeSoft(lt), sc = 1.03;
+    var ww = (cw - 32) * sc, wh = ch * 0.56 * sc, wx = W / 2 - ww / 2, wy = cyc + (-ch / 2 + 16) * sc;
+    var x = wx * (1 - e), y = wy * (1 - e), w = ww + (W - ww) * e, h = wh + (H - wh) * e, rad = 22 * (1 - e) + 0.01;
+    ctx.save();
+    ctx.globalAlpha = 0.35 * e; ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    rrect(x, y, w, h, rad); ctx.fillStyle = g.win; ctx.fill(); ctx.clip();
+    ctx.translate(x + w / 2, y + h / 2);
+    var z = 1 + e * (Math.max(1, Math.min(W / ww, H / wh)) - 1); ctx.scale(z, z);
+    var pt2 = t + i * 1.3;
+    if (g.id === 'jole') previewJole(ww, wh, pt2); else previewTepe(ww, Math.max(wh, h / z), pt2);
+    ctx.restore();
+    // sonda oyunun zemin rengine erir
+    var k = easeSoft(clamp((lt - 0.45) / 0.55, 0, 1));
+    ctx.globalAlpha = k; rrect(x, y, w, h, rad); ctx.fillStyle = g.bg; ctx.fill(); ctx.globalAlpha = 1;
   }
   function mixHex(a, b, tt) { var A = hex(a), B = hex(b); var r = (A[0] + (B[0] - A[0]) * tt) | 0, g2 = (A[1] + (B[1] - A[1]) * tt) | 0, bl = (A[2] + (B[2] - A[2]) * tt) | 0; return '#' + ((1 << 24) | (r << 16) | (g2 << 8) | bl).toString(16).slice(1); }
 
@@ -257,6 +283,7 @@ DD.menu = { start: function () {
   cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   function onKey(e) {
+    if (launching) return;
     if (e.key === 'ArrowLeft') target = clamp(Math.round(target) - 1, 0, N - 1);
     else if (e.key === 'ArrowRight') target = clamp(Math.round(target) + 1, 0, N - 1);
     else if (e.key === 'Enter') launch(clamp(Math.round(pos), 0, N - 1));
@@ -271,9 +298,37 @@ DD.menu = { start: function () {
   };
 } };
 
-/* --- denetleyici --- */
-var stopCurrent = null;
-DD.home = function () { if (stopCurrent) stopCurrent(); stopCurrent = DD.menu.start(); };
-DD.launch = function (id) { if (stopCurrent) stopCurrent(); stopCurrent = DD.games[id].start(); };
+/* --- denetleyici: her ekran değişimi bir perdenin altında yapılır --- */
+var stopCurrent = null, busy = false;
+var veil = document.createElement('div');
+veil.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:var(--full-h,100%);z-index:10;opacity:0;pointer-events:none';
+document.body.appendChild(veil);
+function fadeVeil(to, ms, done) {
+  veil.style.transition = 'opacity ' + ms + 'ms cubic-bezier(.45,0,.25,1)';
+  void veil.offsetWidth; veil.style.opacity = to;
+  setTimeout(done, ms + 20);
+}
+function mount(start) {
+  if (stopCurrent) stopCurrent();
+  stopCurrent = start();
+  var el = document.getElementById('stage').lastElementChild;
+  if (el && el.animate) el.animate([{ transform: 'scale(1.035)' }, { transform: 'scale(1)' }], { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)' });
+}
+function reveal() {
+  // oyun ilk karesini çizdikten sonra perdeyi kaldır
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    fadeVeil(0, 480, function () { busy = false; veil.style.pointerEvents = 'none'; });
+  }); });
+}
+function go(start, color, coverMs) {
+  if (busy) return;
+  busy = true; veil.style.pointerEvents = 'auto'; veil.style.background = color;
+  fadeVeil(1, coverMs, function () { mount(start); reveal(); });
+}
+DD.home = function () {
+  if (!stopCurrent) { mount(DD.menu.start); return; }
+  go(DD.menu.start, '#241629', 280);
+};
+DD.launch = function (id, color) { go(DD.games[id].start, color || '#241629', 90); };
 DD.home();
 })();
