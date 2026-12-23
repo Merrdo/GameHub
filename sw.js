@@ -1,6 +1,6 @@
-const CACHE = 'dd-v7'; // dosyaları değiştirince sürümü artır
+const CACHE = 'dd-v8'; // dosyaları değiştirince sürümü artır
 const ASSETS = [
-  './', './index.html', './jole.js', './tepe.js', './menu.js', './manifest.json',
+  './', './index.html', './jole.js', './tepe.js', './cig.js', './menu.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png',
   './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
 ];

@@ -7,6 +7,7 @@ var INK = '#241629', CREAM = '#FFF6E6';
 var GAMES = [
   { id: 'jole', name: 'Jöle Odası', sub: 'kaydır · birleştir · patlat', bg: '#F5DFC0', card: '#FF6A4D', deep: '#D4432E', win: '#F3E4CA', best: 'dd.jbest' },
   { id: 'tepe', name: 'Süzül', sub: 'dal · bırak · uç', bg: '#A9DDD4', card: '#2F807F', deep: '#1D5457', win: '#9AD8D2', best: 'dd.best' },
+  { id: 'cig', name: 'Çığ', sub: 'zıpla · takla at · kaç', bg: '#C9D3EE', card: '#4B4F8F', deep: '#2C2E5E', win: '#C98BA0', best: 'dd.cbest' },
   { id: null, name: 'Yakında', sub: 'sıradaki oyun yolda', bg: '#DDD2EA', card: '#6B5483', deep: '#3A2A45', win: '#7D6595', best: null }
 ];
 var N = GAMES.length;
@@ -127,6 +128,45 @@ DD.menu = { start: function () {
     ctx.fillStyle = '#FFC83D'; ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(gxp, -h * 0.02 - 12); ctx.lineTo(gxp + 8, -h * 0.02); ctx.lineTo(gxp, -h * 0.02 + 12); ctx.lineTo(gxp - 8, -h * 0.02); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
+  function previewCig(w, h, tt) {
+    var x0 = -w / 2, y0 = -h / 2, i, x;
+    var sky = ctx.createLinearGradient(0, y0, 0, y0 + h * 0.8);
+    sky.addColorStop(0, '#4A5A8C'); sky.addColorStop(0.55, '#C98BA0'); sky.addColorStop(1, '#FFD3A8');
+    ctx.fillStyle = sky; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = '#FFF1D6'; ctx.beginPath(); ctx.arc(w * 0.22, -h * 0.2, h * 0.09, 0, 6.2832); ctx.fill();
+    [['#B795B0', 0.62, 0.34, 0.62, 8], ['#75658F', 0.74, 0.26, 0.45, 18]].forEach(function (L) {
+      var cell = w * L[3], off = (tt * L[4]) % (cell * 2);
+      ctx.fillStyle = L[0]; ctx.beginPath(); ctx.moveTo(x0, y0 + h);
+      for (var k = -1; k < 6; k++) { var px = x0 + k * cell - off; ctx.lineTo(px, y0 + h * L[1]); ctx.lineTo(px + cell * 0.5, y0 + h * (L[1] - L[2] * (k % 2 ? 0.75 : 1))); }
+      ctx.lineTo(x0 + w * 3, y0 + h); ctx.closePath(); ctx.fill();
+    });
+    function gy(xx) { return y0 + h * 0.64 + xx / w * h * 0.24 + Math.sin((xx + tt * 120) * 0.028) * h * 0.035; }
+    ctx.fillStyle = '#343A5E';
+    for (i = 0; i < 4; i++) {
+      var tx = x0 + ((i * w * 0.34 - tt * 70) % (w * 1.36) + w * 1.36) % (w * 1.36) - w * 0.12, th = h * (0.14 + (i % 2) * 0.07), ty = gy(tx - x0) + 6;
+      ctx.beginPath(); ctx.moveTo(tx, ty - th); ctx.lineTo(tx + th * 0.3, ty); ctx.lineTo(tx - th * 0.3, ty); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#FFF3EE'; ctx.beginPath(); ctx.moveTo(x0, y0 + h);
+    for (x = 0; x <= w; x += 6) ctx.lineTo(x0 + x, gy(x));
+    ctx.lineTo(x0 + w, y0 + h); ctx.closePath(); ctx.fill();
+    // çığ bulutu
+    ctx.fillStyle = '#E4DDF0';
+    for (i = 0; i < 6; i++) { var r = h * (0.07 + (i % 3) * 0.022) + Math.sin(tt * 4 + i) * 2; ctx.beginPath(); ctx.arc(x0 + (i % 2) * w * 0.07 + Math.cos(tt * 3 + i) * 3, gy(0) - h * 0.1 + i * h * 0.07, r, 0, 6.2832); ctx.fill(); }
+    // takla atan kayakçı
+    var cyc = (tt % 2.4) / 2.4, air = cyc < 0.45 ? Math.sin(cyc / 0.45 * Math.PI) : 0, bx = w * 0.52, u = h / 200;
+    var py = gy(bx) - air * h * 0.24, rot = air > 0 ? -cyc / 0.45 * 6.2832 : 0.16;
+    ctx.strokeStyle = '#E9604F'; ctx.lineWidth = 4 * u; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0 + bx, py - 24 * u);
+    ctx.quadraticCurveTo(x0 + bx - 18 * u, py - (28 + Math.sin(tt * 11) * 6) * u, x0 + bx - 40 * u, py - (20 + Math.sin(tt * 9) * 5) * u); ctx.stroke();
+    ctx.save(); ctx.translate(x0 + bx, py - 12 * u); ctx.rotate(rot); ctx.translate(0, 12 * u);
+    ctx.strokeStyle = '#1B1430'; ctx.lineWidth = 3.5 * u; ctx.beginPath(); ctx.moveTo(-17 * u, -3 * u); ctx.lineTo(-12 * u, 0); ctx.lineTo(13 * u, 0); ctx.lineTo(19 * u, -5 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6 * u, -2 * u); ctx.lineTo(0, -13 * u); ctx.lineTo(6 * u, -2 * u); ctx.stroke();
+    ctx.strokeStyle = '#E9604F'; ctx.lineWidth = 8 * u; ctx.beginPath(); ctx.moveTo(0, -13 * u); ctx.lineTo(2 * u, -23 * u); ctx.stroke();
+    ctx.fillStyle = '#F2C4A4'; ctx.beginPath(); ctx.arc(3 * u, -30 * u, 4.8 * u, 0, 6.2832); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#fff';
+    for (i = 0; i < 16; i++) { ctx.beginPath(); ctx.arc(x0 + ((i * 53 - tt * 24) % w + w) % w, y0 + (i * 37 + tt * 30) % (h * 0.8), 1 + (i % 3) * 0.6, 0, 6.2832); ctx.fill(); }
+  }
+  var PREVIEW = { jole: previewJole, tepe: previewTepe, cig: previewCig };
   function previewMystery(w, h, tt) {
     ctx.setLineDash([10, 10]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,246,230,0.5)';
     rrect(-w * 0.4, -h * 0.4, w * 0.8, h * 0.8, 18); ctx.stroke(); ctx.setLineDash([]);
@@ -149,7 +189,7 @@ DD.menu = { start: function () {
     ctx.save(); rrect(wx, wy, ww, wh, 22); ctx.clip(); ctx.translate(0, wy + wh / 2 + 0);
     ctx.translate(-d * cw * 0.12, 0);
     var pt = t + i * 1.3;
-    if (g.id === 'jole') previewJole(ww, wh, pt); else if (g.id === 'tepe') previewTepe(ww, wh, pt); else previewMystery(ww, wh, pt);
+    (PREVIEW[g.id] || previewMystery)(ww, wh, pt);
     ctx.restore();
     rrect(wx, wy, ww, wh, 22); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
     var ty = wy + wh + ch * 0.13;
@@ -200,7 +240,7 @@ DD.menu = { start: function () {
     sticker('DD', W / 2, cyc - ch / 2 - (W > H ? 14 : 24), hs, 'center');
 
     // kartlar (uzaktan yakına)
-    var order = [0, 1, 2].sort(function (p, q) { return Math.abs(q - pos) - Math.abs(p - pos); });
+    var order = GAMES.map(function (_, k) { return k; }).sort(function (p, q) { return Math.abs(q - pos) - Math.abs(p - pos); });
     for (i = 0; i < order.length; i++) drawCard(order[i], order[i] - pos);
 
     // noktalar
@@ -237,7 +277,7 @@ DD.menu = { start: function () {
     ctx.translate(x + w / 2, y + h / 2);
     var z = 1 + e * (Math.max(1, Math.min(W / ww, H / wh)) - 1); ctx.scale(z, z);
     var pt2 = t + i * 1.3;
-    if (g.id === 'jole') previewJole(ww, wh, pt2); else previewTepe(ww, Math.max(wh, h / z), pt2);
+    if (g.id === 'tepe') previewTepe(ww, Math.max(wh, h / z), pt2); else PREVIEW[g.id](ww, wh, pt2);
     ctx.restore();
     // sonda oyunun zemin rengine erir
     var k = easeSoft(clamp((lt - 0.45) / 0.55, 0, 1));
